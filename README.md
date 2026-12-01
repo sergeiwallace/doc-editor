@@ -56,3 +56,7 @@ generated with. Contributors need neither. Git hooks install with
 ## License
 
 [MIT](LICENSE)
+
+## Merging
+
+Open a pull request against `main`. The Mergify merge queue squash-merges it once it is eligible; no label is needed.
