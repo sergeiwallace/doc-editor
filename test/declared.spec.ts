@@ -57,6 +57,30 @@ describe.skipIf(!claude.usable)(`the declared-list gate (claude ${claude.version
     expect(result.status).toBe(0);
   });
 
+  it("should enforce the registration details that validate reports", () => {
+    const dir = pluginWith((d) => {
+      const path = join(d, "README.md");
+      const readme = readFileSync(path, "utf8");
+      const block = /(?:<!-- validate-declared:begin -->\n```json\n)([\s\S]*?)\n```/.exec(readme)?.[1];
+      if (block === undefined) throw new Error("missing declaration block");
+      const declared = JSON.parse(block);
+      declared["./register.ts"]["spelled at $.tool.register"] = ["peek"];
+      declared["./register.ts"]["may register what it does not spell at"] = ["$.command.register"];
+      writeFileSync(path, readme.replace(block, JSON.stringify(declared, null, 2)));
+    });
+
+    const result = runGate(dir);
+
+    if (claude.version?.localeCompare("2.1.333", undefined, { numeric: true }) === -1) {
+      expect(result.status).toBe(0);
+      return;
+    }
+    expect(result.stdout).toContain("./register.ts spelled at $.tool.register: show is not declared");
+    expect(result.stdout).toContain("./register.ts spelled at $.tool.register: peek is declared but not reported");
+    expect(result.stdout).toContain("./register.ts may register what it does not spell at: $.tool.register is not declared");
+    expect(result.status).toBe(1);
+  });
+
   it("should fail naming the call when the hooks module makes a $ call the README does not declare", () => {
     const dir = pluginWith((d) =>
       replaceIn(d, REGISTER, SESSION_START, `    await $.ui.toast("hi");\n${SESSION_START}`),

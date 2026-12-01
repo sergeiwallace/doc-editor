@@ -196,6 +196,7 @@ describe.skipIf(!claude.usable)(`the safety floor (claude ${claude.version ?? cl
       extra: {
         hooks: [SHOW, PROBE],
         calls: ["$.tool.register"],
+        "spelled at $.tool.register": ["peek"],
         "gating hook without .catch": [SHOW, PROBE],
       },
     });
