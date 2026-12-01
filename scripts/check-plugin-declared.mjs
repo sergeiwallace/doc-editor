@@ -3,11 +3,13 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 
-import { requireClaude } from "./claude-floor.mjs";
+import { atLeast, requireClaude } from "./claude-floor.mjs";
 import { registeredTools, reportBreaches, sourceBreaches } from "./safety-floor.mjs";
 
-const NOTE =
-  /^(\.\/\S+) (hooks|calls|env reads|env writes|state reads|state writes|surface modules|gating hook with \.catch|gating hook without \.catch): (.*)$/;
+const NOTE = /^(\.\/\S+) ([^:]+): (.*)$/;
+const DECLARED_KIND =
+  /^(?:hooks|calls|env reads|env writes|state reads|state writes|surface modules|gating hook with \.catch|gating hook without \.catch)$/;
+const REGISTRATION_KIND = /^(?:spelled at \$\.\w+\.register|may register what it does not spell at)$/;
 const VIA = / \(via [\w$.]+\)$/;
 const DEFAULT_KEY = / \(default matcher key: [\w, ]+\)$/;
 const ENGINE_CALL = /(?<![\w$])\$\.[A-Za-z_]/;
@@ -85,7 +87,7 @@ function reportedOf(report, problems) {
     if (content.type !== "hooks") continue;
     for (const note of content.notes ?? []) {
       const match = NOTE.exec(note);
-      if (!match) {
+      if (!match || (!DECLARED_KIND.test(match[2]) && !REGISTRATION_KIND.test(match[2]))) {
         problems.push(`unrecognised validate note: ${note}`);
         continue;
       }
@@ -312,7 +314,8 @@ function declaredOf(readmePath) {
   }
 }
 
-function compare(reported, declared, problems) {
+function compare(reported, declared, problems, version) {
+  const reportsRegistrations = atLeast(version, "2.1.333");
   for (const module of new Set([...Object.keys(reported), ...Object.keys(declared)])) {
     const got = reported[module] ?? {};
     const want = declared[module];
@@ -321,6 +324,7 @@ function compare(reported, declared, problems) {
       continue;
     }
     for (const kind of new Set([...Object.keys(got), ...Object.keys(want)])) {
+      if (!reportsRegistrations && got[kind] === undefined && REGISTRATION_KIND.test(kind)) continue;
       const gotSet = new Set(got[kind] ?? []);
       const wantSet = new Set(want[kind] ?? []);
       for (const value of gotSet) {
@@ -358,7 +362,7 @@ function main() {
   const readmePath = join(pluginDir, "README.md");
   const { declared, problem } = declaredOf(readmePath);
   if (problem) fail([problem], pluginDir, readmePath);
-  requireClaude("check-plugin-declared", `claude plugin validate ${pluginArg}`);
+  const { version } = requireClaude("check-plugin-declared", `claude plugin validate ${pluginArg}`);
   const report = validate(pluginDir);
   const problems = [];
 
@@ -374,7 +378,7 @@ function main() {
 
   const reported = reportedOf(report, problems);
   if (report.success === true || Object.keys(reported).length > 0) {
-    compare(reported, declared, problems);
+    compare(reported, declared, problems, version);
   }
   try {
     const files = pluginSources(pluginDir);

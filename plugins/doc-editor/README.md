@@ -101,6 +101,7 @@ The block below is the complete list of hooks it registers and calls it makes, i
 `claude plugin validate --json plugins/doc-editor` reports them. The repository's gate fails when
 the two differ in either direction, so a change that adds or drops a hook or a call updates this
 list in the same commit.
+Claude Code 2.1.333 and later also report the registration details declared here.
 
 <!-- validate-declared:begin -->
 ```json
@@ -108,6 +109,8 @@ list in the same commit.
   "./register.ts": {
     "hooks": ["session.start", "command.run{command=doc|doc-editor}", "prompt.autocomplete", "tool.call{tool=mcp__doc-editor__show}", "tool.call{tool=Write|Edit}", "turn.start", "turn.complete", "ui.close{id=doc}", "ui.scroll{requestId=doc}", "ui.render{component=Pane}", "ui.render{component=ToolUse}", "ui.render{component=ToolGroup}"],
     "calls": ["$.clock.every", "$.command.register", "$.fs.list", "$.fs.read", "$.fs.stat", "$.fs.write", "$.process.run", "$.prompt.submit", "$.state.get", "$.state.set", "$.tool.register", "$.ui.ask", "$.ui.close", "$.ui.focus", "$.ui.invalidate", "$.ui.open", "$.ui.resolve", "$.ui.status"],
+    "spelled at $.tool.register": ["show"],
+    "may register what it does not spell at": ["$.command.register", "$.tool.register"],
     "state reads": ["doc-editor.changes"],
     "state writes": ["doc-editor.changes"],
     "gating hook with .catch": ["command.run{command=doc|doc-editor}", "tool.call{tool=mcp__doc-editor__show}", "tool.call{tool=Write|Edit}", "ui.close{id=doc}", "ui.scroll{requestId=doc}"]

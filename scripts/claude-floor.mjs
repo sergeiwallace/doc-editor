@@ -4,7 +4,7 @@ export const CLAUDE_FLOOR = "2.1.299";
 
 const parse = (version) => version.split(".").map(Number);
 
-function atLeast(version, floor) {
+export function atLeast(version, floor) {
   const [a, b] = [parse(version), parse(floor)];
   for (let k = 0; k < Math.max(a.length, b.length); k++) {
     const diff = (a[k] ?? 0) - (b[k] ?? 0);
