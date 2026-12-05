@@ -1,4 +1,4 @@
-_commit: v1.18.0-288-g771c4c1
+_commit: v1.18.0-297-ge3caa93
 _src_path: https://github.com/sergeiwallace/project-template
 ci_mergify_queue_skip: true
 ci_runs_on: ubuntu-latest
