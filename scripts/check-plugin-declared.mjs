@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 
+import { isAcceptedWarning } from "./accepted-warnings.mjs";
 import { atLeast, requireClaude } from "./claude-floor.mjs";
 import { registeredTools, reportBreaches, sourceBreaches } from "./safety-floor.mjs";
 
@@ -367,13 +368,15 @@ function main() {
   const problems = [];
 
   if (report.success !== true) {
+    let accepted = 0;
     for (const part of [report.manifest, ...(report.contents ?? [])]) {
       for (const error of part?.errors ?? []) problems.push(`validate error: ${error.message}`);
       for (const warning of part?.warnings ?? []) {
-        problems.push(`validate warning: ${warning.message}`);
+        if (isAcceptedWarning(warning.message, version)) accepted += 1;
+        else problems.push(`validate warning: ${warning.message}`);
       }
     }
-    if (problems.length === 0) problems.push("claude plugin validate reported failure");
+    if (problems.length === 0 && accepted === 0) problems.push("claude plugin validate reported failure");
   }
 
   const reported = reportedOf(report, problems);
