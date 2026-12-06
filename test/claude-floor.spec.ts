@@ -63,7 +63,7 @@ describe("the npm test summary line", { timeout: 60_000 }, () => {
 });
 
 describe("the pre-commit hooks that can skip", () => {
-  for (const id of ["npm-test", "typecheck", "plugin-declared", "marketplace-validate"]) {
+  for (const id of ["select-tests", "plugin-test", "typecheck", "plugin-declared", "marketplace-validate"]) {
     it(`should show the ${id} hook's output when the hook exits 0`, () => {
       const config = readFileSync(join(repoRoot, ".pre-commit-config.yaml"), "utf8");
       const block = new RegExp(`- id: ${id}\\n((?:        .*\\n)+)`).exec(config)?.[1];
