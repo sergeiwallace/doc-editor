@@ -23,12 +23,19 @@ The hook install wires the pre-commit and pre-push gates.
 
 ## Checks
 
-Run these before you push. The hooks run them too, at commit and at push.
+Run these before you push when you want the whole gate:
 
 ```sh
 npm test            # the repository checks under Vitest, then claude plugin test
 npm run typecheck   # tsc over the repository, the core with no DOM or Node types, then the hooks
 ```
+
+The hooks never run the full suite. The type check runs at commit and at push. At push,
+`node scripts/select-tests.mjs` runs only the Vitest tests related to the files changed since
+the merge-base with `origin/main`, and `claude plugin test` runs only when the push changes a
+file under `plugins/doc-editor/`. When nothing is selected it prints
+`left to CI and the scheduled full run` and exits 0. The full suite runs on a schedule against
+`main` in `.github/workflows/full-suite.yml`, and on demand from the Actions tab.
 
 The hooks type check reads the mod types Claude Code writes into the plugin when a session loads
 it, so run `claude --plugin-dir plugins/doc-editor` once first; until then it says it did not run.

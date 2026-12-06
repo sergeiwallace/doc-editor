@@ -52,14 +52,22 @@ repos:
         entry: python3 scripts/comment_ratchet.py
         language: system
 
-      - id: npm-test
-        name: npm test (Vitest repository checks, then claude plugin test plugins/doc-editor)
-        entry: npm test
+      - id: select-tests
+        name: Vitest tests related to the files changed since the merge-base with origin/main
+        entry: node scripts/select-tests.mjs
         verbose: true
         language: system
-        stages: [pre-commit, pre-push]
+        stages: [pre-push]
         pass_filenames: false
         always_run: true
+      - id: plugin-test
+        name: claude plugin test plugins/doc-editor (only when the push changes plugins/doc-editor)
+        entry: node scripts/plugin-test.mjs plugins/doc-editor
+        verbose: true
+        language: system
+        stages: [pre-push]
+        files: ^plugins/doc-editor/
+        pass_filenames: false
       - id: typecheck
         name: npm run typecheck (the repository, the core with no DOM or Node types, the hooks)
         entry: npm run typecheck
