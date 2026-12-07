@@ -60,3 +60,5 @@ generated with. Contributors need neither. Git hooks install with
 ## Merging
 
 Open a pull request against `main`. The Mergify merge queue squash-merges it once it is eligible; no label is needed.
+
+Each pull request runs the `test` check in `.github/workflows/ci.yml`: the typecheck, then `scripts/select-tests.mjs`, which runs only the tests the change selects (`vitest related` plus any test naming a changed path). A pull request enters the queue only after `test` passes, and the job is skipped on the queue's own `mergify/merge-queue/*` branch, so each pull request costs one test run. The full suite runs daily and on manual dispatch in `full-suite.yml`.
