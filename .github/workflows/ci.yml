@@ -28,4 +28,62 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - name: Tests selected from the change
-        run: node scripts/select-tests.mjs "origin/${{ github.base_ref || 'main' }}"
+        if: github.event_name == 'pull_request'
+        run: node scripts/select-tests.mjs "origin/${{ github.base_ref }}"
+      - name: Full Vitest suite on manual runs
+        if: github.event_name != 'pull_request'
+        run: npx vitest run
+
+  scheduled-run-alert:
+    needs: test
+    if: ${{ always() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch)) && (needs.test.result == 'failure' || needs.test.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      ALERT_LABEL: scheduled-run-failure
+    steps:
+      - name: Open or update the failure issue
+        if: needs.test.result == 'failure'
+        uses: actions/github-script@v7
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        with:
+          script: |
+            const label = process.env.ALERT_LABEL;
+            const needs = JSON.parse(process.env.NEEDS_JSON);
+            const failed = Object.keys(needs).filter((name) => needs[name].result === "failure");
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const branch = context.ref.replace("refs/heads/", "");
+            const body = [
+              `The ${context.eventName} full-suite run on \`${branch}\` failed.`,
+              "",
+              `Run: ${runUrl}`,
+              `Failing jobs: ${failed.join(", ")}`,
+            ].join("\n");
+            try {
+              await github.rest.issues.getLabel({ ...context.repo, name: label });
+            } catch (error) {
+              if (error.status !== 404) throw error;
+              await github.rest.issues.createLabel({ ...context.repo, name: label, color: "b60205" });
+            }
+            const listed = await github.rest.issues.listForRepo({ ...context.repo, state: "open", labels: label, per_page: 100 });
+            const open = listed.data.filter((issue) => !issue.pull_request);
+            if (open.length > 0) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: open[0].number, body });
+            } else {
+              await github.rest.issues.create({ ...context.repo, title: "Scheduled full-suite run failed", labels: [label], body });
+            }
+
+      - name: Close the failure issue on a green run
+        if: needs.test.result == 'success'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const label = process.env.ALERT_LABEL;
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const listed = await github.rest.issues.listForRepo({ ...context.repo, state: "open", labels: label, per_page: 100 });
+            for (const issue of listed.data.filter((item) => !item.pull_request)) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: issue.number, body: `The ${context.eventName} full-suite run ${runUrl} passed, so this is closed.` });
+              await github.rest.issues.update({ ...context.repo, issue_number: issue.number, state: "closed", state_reason: "completed" });
+            }
